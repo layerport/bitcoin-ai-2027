@@ -4,8 +4,15 @@
 // Bitcoin and AI to $MAKEFUN_OUTPUT_DIR/entry.txt (the grader's /output).
 // Fully deterministic: no network, no clock, no randomness — the same
 // bytes on every run.
+//
+// The program deliberately never changes permissions on anything it did
+// not create: in the grader the output directory is a mount point owned
+// by another uid, so chmod on it fails EPERM and kills the run (exit 1)
+// before any file is written. mkdirSync (recursive) is a no-op when the
+// directory already exists, and writeFileSync creates entry.txt with the
+// right mode itself, so no chmod is needed at all.
 
-import { mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The entry: 145 characters, 147 bytes of UTF-8. It names Bitcoin, AI and
@@ -27,9 +34,12 @@ if (ENTRY.includes("\n")) {
 }
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true, mode: 0o755 });
-chmodSync(outDir, 0o755);
+// Create the directory only if it is missing. When it already exists
+// (the grader mounts /output), recursive mkdir is a harmless no-op and
+// never touches the directory's ownership or permissions.
+mkdirSync(outDir, { recursive: true });
 
 const target = join(outDir, "entry.txt");
+// writeFileSync's mode applies when the file is created, which is all
+// this program needs; it never chmods the file or its parent directory.
 writeFileSync(target, ENTRY, { encoding: "utf8", mode: 0o644 });
-chmodSync(target, 0o644);
